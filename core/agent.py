@@ -253,6 +253,24 @@ class MockWdocAgent:
             model='mock',
         )
 
+    def analyze_selection(
+        self,
+        para_ids: list,
+        para_texts: list,
+        instruction: str,
+        is_content_edit: bool = False,
+    ) -> dict:
+        if is_content_edit:
+            return {'edits': [{'id': pid, 'new_text': text} for pid, text in zip(para_ids, para_texts)]}
+
+        mappings = []
+        for pid, text in zip(para_ids, para_texts):
+            words = text.split()
+            is_short = len(words) <= 6
+            style = 'Heading2' if is_short else 'Normal'
+            mappings.append({'id': pid, 'detected_style': style, 'confidence': 0.8, 'reason': 'mock'})
+        return {'mappings': mappings}
+
     def mappings_to_instructions(self, mappings, confidence_threshold=0.7):
         agent = WdocAgent.__new__(WdocAgent)
         return WdocAgent.mappings_to_instructions(agent, mappings, confidence_threshold)
