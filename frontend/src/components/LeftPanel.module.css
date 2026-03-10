@@ -1,0 +1,211 @@
+.panel {
+  background: var(--cream);
+  border-right: 1px solid var(--rule);
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+
+.section {
+  padding: 18px 20px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.label {
+  font-family: var(--mono);
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 14px;
+}
+
+/* Dropzone */
+.dropzone {
+  border: 1.5px dashed var(--rule);
+  border-radius: 8px;
+  padding: 24px 16px;
+  text-align: center;
+  cursor: pointer;
+  transition: all var(--transition);
+}
+
+.dropzone:hover, .dropzoneActive {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.dropIcon { font-size: 26px; display: block; margin-bottom: 8px; }
+
+.dropText {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.dropText strong {
+  display: block;
+  color: var(--ink);
+  font-size: 13px;
+  margin-bottom: 3px;
+}
+
+/* Doc info */
+.docInfo { font-family: var(--mono); font-size: 11px; }
+
+.docStat {
+  display: flex;
+  justify-content: space-between;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--rule);
+  color: var(--muted);
+}
+
+.docStat:last-of-type { border-bottom: none; }
+.docStat span:last-child { color: var(--ink); font-weight: 500; }
+
+/* Textarea */
+.textarea {
+  width: 100%;
+  resize: none;
+  border: 1.5px solid var(--rule);
+  border-radius: var(--radius);
+  padding: 10px 12px;
+  font-family: var(--sans);
+  font-size: 12px;
+  line-height: 1.5;
+  background: var(--paper);
+  color: var(--ink);
+  outline: none;
+  transition: border-color var(--transition);
+  min-height: 88px;
+}
+
+.textarea:focus { border-color: var(--accent); }
+.textarea::placeholder { color: var(--muted); }
+.textarea:disabled { opacity: 0.5; }
+
+/* Context row */
+.contextRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 7px 10px;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  font-family: var(--mono);
+  font-size: 9px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+
+.contextInput {
+  flex: 1;
+  border: none;
+  background: transparent;
+  font-size: 12px;
+  font-family: var(--sans);
+  color: var(--ink);
+  outline: none;
+}
+
+/* Confidence */
+.confidenceRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 10px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.sliderGroup {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.slider { width: 90px; accent-color: var(--accent); }
+
+.sliderVal {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--ink);
+  min-width: 30px;
+}
+
+/* Buttons */
+.btnPrimary {
+  width: 100%;
+  margin-top: 10px;
+  padding: 10px;
+  background: var(--ink);
+  color: var(--paper);
+  border: none;
+  border-radius: var(--radius);
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background var(--transition);
+  position: relative;
+}
+
+.btnPrimary:hover:not(:disabled) { background: #2c2c2c; }
+.btnPrimary:disabled { background: var(--rule); color: var(--muted); cursor: not-allowed; }
+
+.btnLoading { color: transparent !important; }
+.btnLoading::after {
+  content: '';
+  position: absolute;
+  top: 50%; left: 50%;
+  width: 14px; height: 14px;
+  border: 2px solid rgba(255,255,255,0.3);
+  border-top-color: white;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  animation: spin 0.7s linear infinite;
+}
+
+@keyframes spin { to { transform: translate(-50%, -50%) rotate(360deg); } }
+
+.btnSecondary {
+  width: 100%;
+  padding: 8px;
+  background: transparent;
+  color: var(--muted);
+  border: 1.5px solid var(--rule);
+  border-radius: var(--radius);
+  font-family: var(--sans);
+  font-size: 12px;
+  cursor: pointer;
+  transition: all var(--transition);
+}
+
+.btnSecondary:hover { border-color: var(--ink); color: var(--ink); }
+
+/* Presets */
+.presets { display: flex; flex-direction: column; gap: 6px; }
+
+.presetBtn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  background: var(--paper);
+  border: 1.5px solid var(--rule);
+  border-radius: var(--radius);
+  font-family: var(--sans);
+  font-size: 12px;
+  color: var(--ink);
+  cursor: pointer;
+  transition: all var(--transition);
+  text-align: left;
+}
+
+.presetBtn:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-soft); }
+.presetBtn:disabled { opacity: 0.4; cursor: not-allowed; }

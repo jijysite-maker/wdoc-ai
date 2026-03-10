@@ -1,0 +1,1175 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Wdoc.ai — Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=DM+Mono:wght@300;400;500&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    /* ── Variables ─────────────────────────────────── */
+    :root {
+      --ink: #0f0f0f;
+      --paper: #f5f3ee;
+      --cream: #ede9e0;
+      --rule: #d4cfc4;
+      --accent: #c0392b;
+      --accent-soft: #f0e6e4;
+      --gold: #b5860d;
+      --muted: #7a7269;
+      --success: #1a7a4a;
+      --success-soft: #e6f4ed;
+      --mono: 'DM Mono', monospace;
+      --sans: 'DM Sans', sans-serif;
+      --serif: 'Playfair Display', serif;
+      --sidebar: 280px;
+      --transition: 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: var(--sans);
+      background: var(--paper);
+      color: var(--ink);
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── Header ────────────────────────────────────── */
+    header {
+      height: 52px;
+      background: var(--ink);
+      display: flex;
+      align-items: center;
+      padding: 0 24px;
+      gap: 32px;
+      border-bottom: 1px solid #222;
+      flex-shrink: 0;
+      z-index: 100;
+    }
+
+    .logo {
+      font-family: var(--serif);
+      font-size: 18px;
+      color: var(--paper);
+      letter-spacing: -0.5px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .logo-dot { color: var(--accent); }
+
+    .header-status {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .status-pill {
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 500;
+      padding: 3px 10px;
+      border-radius: 20px;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+
+    .status-idle { background: #1e1e1e; color: #666; border: 1px solid #333; }
+    .status-processing { background: rgba(192, 57, 43, 0.15); color: var(--accent); border: 1px solid rgba(192, 57, 43, 0.3); }
+    .status-success { background: rgba(26, 122, 74, 0.15); color: var(--success); border: 1px solid rgba(26, 122, 74, 0.3); }
+    .status-error { background: rgba(192, 57, 43, 0.25); color: #e74c3c; border: 1px solid rgba(231, 76, 60, 0.4); }
+
+    .integrity-badge {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--success);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      opacity: 0;
+      transition: opacity var(--transition);
+    }
+    .integrity-badge.visible { opacity: 1; }
+    .integrity-badge::before { content: '●'; font-size: 8px; }
+
+    /* ── Layout ────────────────────────────────────── */
+    .app-body {
+      display: grid;
+      grid-template-columns: var(--sidebar) 1fr var(--sidebar);
+      flex: 1;
+      overflow: hidden;
+    }
+
+    /* ── Left Panel ────────────────────────────────── */
+    .panel-left {
+      background: var(--cream);
+      border-right: 1px solid var(--rule);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .panel-section {
+      padding: 20px;
+      border-bottom: 1px solid var(--rule);
+    }
+
+    .panel-label {
+      font-family: var(--mono);
+      font-size: 9px;
+      font-weight: 500;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 14px;
+    }
+
+    /* Upload zone */
+    .upload-zone {
+      border: 1.5px dashed var(--rule);
+      border-radius: 8px;
+      padding: 28px 16px;
+      text-align: center;
+      cursor: pointer;
+      transition: all var(--transition);
+      background: transparent;
+    }
+
+    .upload-zone:hover, .upload-zone.drag-over {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .upload-icon {
+      font-size: 28px;
+      margin-bottom: 10px;
+      display: block;
+    }
+
+    .upload-text {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    .upload-text strong {
+      color: var(--ink);
+      display: block;
+      font-size: 13px;
+      margin-bottom: 4px;
+    }
+
+    input[type="file"] { display: none; }
+
+    /* Doc info */
+    .doc-info {
+      display: none;
+      font-family: var(--mono);
+      font-size: 11px;
+    }
+
+    .doc-info.visible { display: block; }
+
+    .doc-stat {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 0;
+      border-bottom: 1px solid var(--rule);
+      color: var(--muted);
+    }
+
+    .doc-stat:last-child { border-bottom: none; }
+    .doc-stat span:last-child { color: var(--ink); font-weight: 500; }
+
+    /* Prompt area */
+    .prompt-area textarea {
+      width: 100%;
+      resize: none;
+      border: 1.5px solid var(--rule);
+      border-radius: 6px;
+      padding: 10px 12px;
+      font-family: var(--sans);
+      font-size: 12px;
+      line-height: 1.5;
+      background: var(--paper);
+      color: var(--ink);
+      outline: none;
+      transition: border-color var(--transition);
+      min-height: 90px;
+    }
+
+    .prompt-area textarea:focus { border-color: var(--accent); }
+
+    .prompt-area textarea::placeholder { color: var(--muted); }
+
+    /* Context field */
+    .context-field {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 8px;
+      padding: 8px 10px;
+      background: var(--paper);
+      border: 1px solid var(--rule);
+      border-radius: 6px;
+    }
+
+    .context-field span {
+      font-family: var(--mono);
+      font-size: 9px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      white-space: nowrap;
+    }
+
+    .context-field input {
+      flex: 1;
+      border: none;
+      background: transparent;
+      font-size: 12px;
+      font-family: var(--sans);
+      color: var(--ink);
+      outline: none;
+    }
+
+    /* Buttons */
+    .btn {
+      width: 100%;
+      padding: 10px 16px;
+      border-radius: 6px;
+      border: none;
+      cursor: pointer;
+      font-family: var(--sans);
+      font-size: 13px;
+      font-weight: 500;
+      transition: all var(--transition);
+      margin-top: 8px;
+    }
+
+    .btn-primary {
+      background: var(--ink);
+      color: var(--paper);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: #2c2c2c;
+    }
+
+    .btn-primary:disabled {
+      background: var(--rule);
+      color: var(--muted);
+      cursor: not-allowed;
+    }
+
+    .btn-secondary {
+      background: transparent;
+      color: var(--ink);
+      border: 1.5px solid var(--rule);
+    }
+
+    .btn-secondary:hover:not(:disabled) { border-color: var(--ink); }
+    .btn-secondary:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .btn-accent {
+      background: var(--accent);
+      color: white;
+    }
+
+    .btn-accent:hover:not(:disabled) { background: #a93226; }
+    .btn-accent:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .btn-loading {
+      position: relative;
+      color: transparent !important;
+    }
+
+    .btn-loading::after {
+      content: '';
+      position: absolute;
+      top: 50%; left: 50%;
+      width: 14px; height: 14px;
+      border: 2px solid rgba(255,255,255,0.3);
+      border-top-color: white;
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      animation: spin 0.7s linear infinite;
+    }
+
+    @keyframes spin { to { transform: translate(-50%, -50%) rotate(360deg); } }
+
+    /* Confidence slider */
+    .confidence-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 10px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .confidence-row input[type="range"] {
+      width: 100px;
+      accent-color: var(--accent);
+    }
+
+    /* ── Center - Document Viewer ──────────────────── */
+    .doc-viewer {
+      background: #e8e5de;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      overflow-y: auto;
+      padding: 32px 24px;
+      gap: 0;
+    }
+
+    .page-sheet {
+      width: 100%;
+      max-width: 680px;
+      background: white;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.12), 0 1px 4px rgba(0,0,0,0.08);
+      border-radius: 2px;
+      padding: 60px 72px;
+      min-height: 960px;
+      position: relative;
+    }
+
+    /* État vide */
+    .empty-state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+      min-height: 600px;
+      gap: 16px;
+      color: var(--muted);
+    }
+
+    .empty-icon { font-size: 48px; opacity: 0.4; }
+
+    .empty-title {
+      font-family: var(--serif);
+      font-size: 20px;
+      color: var(--muted);
+      opacity: 0.7;
+    }
+
+    .empty-sub { font-size: 12px; opacity: 0.6; }
+
+    /* Rendu des paragraphes */
+    .para-block {
+      position: relative;
+      cursor: pointer;
+      border-radius: 3px;
+      margin: 2px -8px;
+      padding: 3px 8px;
+      transition: background var(--transition);
+      user-select: text;
+    }
+
+    .para-block:hover { background: rgba(192, 57, 43, 0.04); }
+
+    .para-block.selected { background: rgba(192, 57, 43, 0.08); }
+
+    .para-block.frozen { cursor: default; }
+    .para-block.frozen:hover { background: transparent; }
+
+    /* Styles typographiques appliqués dynamiquement */
+    .style-Title { font-family: var(--serif); font-size: 26px; font-weight: 700; line-height: 1.2; margin-bottom: 8px; margin-top: 0; color: var(--ink); }
+    .style-Subtitle { font-family: var(--sans); font-size: 15px; font-weight: 300; color: var(--muted); margin-bottom: 24px; }
+    .style-Heading1 { font-family: var(--serif); font-size: 20px; font-weight: 600; margin-top: 32px; margin-bottom: 12px; color: var(--ink); border-bottom: 1.5px solid var(--rule); padding-bottom: 6px; }
+    .style-Heading2 { font-family: var(--sans); font-size: 15px; font-weight: 600; margin-top: 24px; margin-bottom: 8px; color: var(--ink); }
+    .style-Heading3 { font-family: var(--sans); font-size: 13px; font-weight: 600; margin-top: 16px; margin-bottom: 6px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    .style-Normal { font-size: 13px; line-height: 1.7; margin-bottom: 12px; color: #1a1a1a; }
+    .style-Quote { font-family: var(--serif); font-style: italic; font-size: 14px; line-height: 1.6; padding: 12px 20px; border-left: 3px solid var(--accent); color: var(--muted); margin: 16px 0; }
+    .style-IntenseQuote { background: var(--accent-soft); border-left: 3px solid var(--accent); padding: 16px 20px; font-size: 13px; line-height: 1.6; margin: 16px 0; border-radius: 0 4px 4px 0; }
+    .style-Caption { font-size: 11px; color: var(--muted); font-style: italic; text-align: center; margin: 4px 0 16px; }
+    .style-ListParagraph { font-size: 13px; line-height: 1.6; padding-left: 20px; position: relative; margin-bottom: 6px; }
+    .style-ListParagraph::before { content: '—'; position: absolute; left: 0; color: var(--accent); font-weight: 700; }
+    .style-TABLE { background: var(--cream); border: 1px solid var(--rule); border-radius: 4px; padding: 12px 16px; font-family: var(--mono); font-size: 11px; color: var(--muted); margin: 12px 0; }
+
+    /* Style non détecté */
+    .para-block .style-badge {
+      position: absolute;
+      right: -72px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-family: var(--mono);
+      font-size: 9px;
+      color: var(--muted);
+      opacity: 0;
+      transition: opacity var(--transition);
+      white-space: nowrap;
+    }
+
+    .para-block:hover .style-badge { opacity: 1; }
+
+    .para-block.changed { animation: highlightChange 1.5s ease-out; }
+
+    @keyframes highlightChange {
+      0% { background: rgba(26, 122, 74, 0.2); }
+      100% { background: transparent; }
+    }
+
+    /* ── Right Panel ───────────────────────────────── */
+    .panel-right {
+      background: var(--cream);
+      border-left: 1px solid var(--rule);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* Structure tree */
+    .structure-tree {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px;
+    }
+
+    .tree-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 8px;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: background var(--transition);
+      font-size: 11px;
+      line-height: 1.3;
+    }
+
+    .tree-item:hover { background: var(--rule); }
+    .tree-item.active { background: var(--accent-soft); }
+
+    .tree-indent-0 { padding-left: 8px; }
+    .tree-indent-1 { padding-left: 22px; }
+    .tree-indent-2 { padding-left: 36px; }
+
+    .tree-style-dot {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .dot-Title, .dot-Heading1 { background: var(--ink); }
+    .dot-Heading2 { background: var(--muted); }
+    .dot-Heading3 { background: var(--rule); border: 1px solid var(--muted); }
+    .dot-Normal { background: transparent; border: 1px solid var(--rule); }
+    .dot-Quote, .dot-IntenseQuote { background: var(--accent); }
+    .dot-TABLE { background: var(--gold); }
+    .dot-other { background: var(--cream); border: 1px solid var(--rule); }
+
+    .tree-text {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      color: var(--ink);
+      max-width: 180px;
+    }
+
+    /* Integrity panel */
+    .integrity-panel {
+      padding: 16px;
+      border-top: 1px solid var(--rule);
+      background: var(--paper);
+    }
+
+    .hash-display {
+      font-family: var(--mono);
+      font-size: 9px;
+      color: var(--muted);
+      word-break: break-all;
+      line-height: 1.4;
+      margin-top: 8px;
+    }
+
+    .integrity-result {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 500;
+      margin-top: 8px;
+    }
+
+    .integrity-result.pass { background: var(--success-soft); color: var(--success); }
+    .integrity-result.fail { background: var(--accent-soft); color: var(--accent); }
+
+    /* Toast notifications */
+    .toast-container {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 1000;
+    }
+
+    .toast {
+      padding: 12px 16px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-family: var(--sans);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.15);
+      animation: slideIn 0.3s ease-out;
+      max-width: 320px;
+    }
+
+    @keyframes slideIn {
+      from { transform: translateX(100%); opacity: 0; }
+      to { transform: translateX(0); opacity: 1; }
+    }
+
+    .toast-success { background: var(--ink); color: var(--paper); }
+    .toast-error { background: var(--accent); color: white; }
+    .toast-info { background: var(--paper); color: var(--ink); border: 1px solid var(--rule); }
+
+    /* Selection toolbar */
+    .selection-toolbar {
+      position: fixed;
+      background: var(--ink);
+      border-radius: 8px;
+      padding: 8px 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.25);
+      z-index: 500;
+      display: none;
+    }
+
+    .selection-toolbar.visible { display: flex; }
+
+    .toolbar-btn {
+      background: transparent;
+      border: 1px solid rgba(255,255,255,0.2);
+      border-radius: 4px;
+      color: var(--paper);
+      padding: 4px 10px;
+      font-size: 11px;
+      cursor: pointer;
+      font-family: var(--sans);
+      transition: all var(--transition);
+    }
+
+    .toolbar-btn:hover { background: rgba(255,255,255,0.1); border-color: rgba(255,255,255,0.4); }
+
+    .toolbar-divider { width: 1px; height: 20px; background: rgba(255,255,255,0.2); }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--rule); border-radius: 2px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+
+    /* Loading skeleton */
+    .skeleton {
+      background: linear-gradient(90deg, var(--cream) 25%, var(--rule) 50%, var(--cream) 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.5s infinite;
+      border-radius: 4px;
+    }
+
+    @keyframes shimmer {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="logo">
+    Wdoc<span class="logo-dot">.</span>ai
+    <span style="font-family: var(--mono); font-size: 10px; color: #555; margin-left: 8px; font-weight: 300;">Studio</span>
+  </div>
+
+  <div style="width: 1px; height: 20px; background: #222;"></div>
+
+  <span id="filename-display" style="font-size: 12px; color: #666; font-family: var(--mono);">
+    Aucun document chargé
+  </span>
+
+  <div class="header-status">
+    <div class="integrity-badge" id="integrity-badge">
+      Intégrité vérifiée
+    </div>
+    <div class="status-pill status-idle" id="status-pill">PRÊT</div>
+    <button class="btn btn-accent" id="download-btn" disabled
+      style="width: auto; padding: 6px 16px; font-size: 12px; margin-top: 0;">
+      ↓ Télécharger
+    </button>
+  </div>
+</header>
+
+<!-- MAIN -->
+<div class="app-body">
+
+  <!-- LEFT PANEL -->
+  <div class="panel-left">
+
+    <!-- Upload -->
+    <div class="panel-section">
+      <div class="panel-label">Document source</div>
+      <label class="upload-zone" id="upload-zone" for="file-input">
+        <span class="upload-icon">📄</span>
+        <div class="upload-text">
+          <strong>Déposer un .docx</strong>
+          ou cliquer pour parcourir
+        </div>
+      </label>
+      <input type="file" id="file-input" accept=".docx" />
+
+      <div class="doc-info" id="doc-info">
+        <div class="doc-stat">
+          <span>Paragraphes</span>
+          <span id="stat-paras">—</span>
+        </div>
+        <div class="doc-stat">
+          <span>Tables</span>
+          <span id="stat-tables">—</span>
+        </div>
+        <div class="doc-stat">
+          <span>Caractères</span>
+          <span id="stat-chars">—</span>
+        </div>
+        <div class="doc-stat">
+          <span>Hash</span>
+          <span id="stat-hash" style="font-size: 9px; max-width: 100px; overflow: hidden; text-overflow: ellipsis;">—</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Prompt global -->
+    <div class="panel-section">
+      <div class="panel-label">Instruction globale</div>
+      <div class="prompt-area">
+        <textarea id="global-prompt" placeholder="Ex: Formate ce document comme un contrat juridique professionnel en droit français…"
+          rows="4"></textarea>
+        <div class="context-field">
+          <span>Contexte</span>
+          <input type="text" id="context-input" placeholder="contrat juridique, rapport d'activité…" />
+        </div>
+      </div>
+
+      <div class="confidence-row">
+        <span>Seuil de confiance IA</span>
+        <span>
+          <input type="range" id="confidence-slider" min="0.5" max="1" step="0.05" value="0.7" />
+          <span id="confidence-val" style="font-family: var(--mono); font-size: 10px;">70%</span>
+        </span>
+      </div>
+
+      <button class="btn btn-primary" id="format-btn" disabled>
+        Mettre en page avec l'IA
+      </button>
+    </div>
+
+    <!-- Presets rapides -->
+    <div class="panel-section">
+      <div class="panel-label">Presets</div>
+      <button class="btn btn-secondary" onclick="applyPreset('juridique')" id="preset-juridique" disabled>⚖️ Contrat juridique</button>
+      <button class="btn btn-secondary" onclick="applyPreset('rapport')" id="preset-rapport" disabled>📊 Rapport d'activité</button>
+      <button class="btn btn-secondary" onclick="applyPreset('academique')" id="preset-academique" disabled>🎓 Document académique</button>
+    </div>
+
+  </div>
+
+  <!-- CENTER - DOCUMENT VIEWER -->
+  <div class="doc-viewer" id="doc-viewer">
+    <div class="page-sheet" id="page-sheet">
+      <div class="empty-state" id="empty-state">
+        <span class="empty-icon">✦</span>
+        <div class="empty-title">Studio Wdoc</div>
+        <div class="empty-sub">Importez un document .docx pour commencer</div>
+      </div>
+      <div id="doc-content" style="display: none;"></div>
+    </div>
+  </div>
+
+  <!-- RIGHT PANEL -->
+  <div class="panel-right">
+    <div class="panel-section">
+      <div class="panel-label">Structure du document</div>
+    </div>
+
+    <div class="structure-tree" id="structure-tree">
+      <div style="font-size: 11px; color: var(--muted); text-align: center; margin-top: 24px;">
+        La structure apparaîtra ici
+      </div>
+    </div>
+
+    <!-- Integrity panel -->
+    <div class="integrity-panel">
+      <div class="panel-label">Bouclier d'intégrité</div>
+      <div class="hash-display" id="hash-display">
+        En attente d'un document…
+      </div>
+      <div id="integrity-result" style="display: none;"></div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Selection toolbar -->
+<div class="selection-toolbar" id="selection-toolbar">
+  <span style="font-size: 10px; color: #999; font-family: var(--mono);">Sélection</span>
+  <div class="toolbar-divider"></div>
+  <button class="toolbar-btn" onclick="applySelectionStyle('Heading1')">Titre 1</button>
+  <button class="toolbar-btn" onclick="applySelectionStyle('Heading2')">Titre 2</button>
+  <button class="toolbar-btn" onclick="applySelectionStyle('Normal')">Normal</button>
+  <button class="toolbar-btn" onclick="applySelectionStyle('Quote')">Citation</button>
+  <div class="toolbar-divider"></div>
+  <button class="toolbar-btn" onclick="openSelectionPrompt()" style="color: #e8c97a;">✦ IA</button>
+</div>
+
+<!-- Toast container -->
+<div class="toast-container" id="toast-container"></div>
+
+<script>
+// ─── État de l'application ──────────────────────────────────────────────────
+const state = {
+  sessionId: null,
+  filename: null,
+  elements: [],
+  selectedParaIds: new Set(),
+  outputId: null,
+  integrityHash: null,
+  apiBase: 'http://localhost:8000',
+  apiAvailable: false,
+};
+
+// ─── API (avec fallback mock local) ────────────────────────────────────────
+async function checkAPI() {
+  try {
+    const r = await fetch(`${state.apiBase}/`, { signal: AbortSignal.timeout(2000) });
+    state.apiAvailable = r.ok;
+  } catch {
+    state.apiAvailable = false;
+  }
+}
+
+// ─── Upload ─────────────────────────────────────────────────────────────────
+const fileInput = document.getElementById('file-input');
+const uploadZone = document.getElementById('upload-zone');
+
+uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('drag-over'); });
+uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('drag-over'));
+uploadZone.addEventListener('drop', e => {
+  e.preventDefault();
+  uploadZone.classList.remove('drag-over');
+  const file = e.dataTransfer.files[0];
+  if (file) handleFile(file);
+});
+
+fileInput.addEventListener('change', e => {
+  if (e.target.files[0]) handleFile(e.target.files[0]);
+});
+
+async function handleFile(file) {
+  if (!file.name.endsWith('.docx')) {
+    toast('Seuls les fichiers .docx sont supportés', 'error');
+    return;
+  }
+
+  setStatus('processing', 'ANALYSE…');
+  state.filename = file.name;
+  document.getElementById('filename-display').textContent = file.name;
+
+  await checkAPI();
+
+  if (state.apiAvailable) {
+    // Upload réel vers l'API
+    const formData = new FormData();
+    formData.append('file', file);
+    try {
+      const r = await fetch(`${state.apiBase}/upload`, { method: 'POST', body: formData });
+      const data = await r.json();
+
+      state.sessionId = data.session_id;
+      state.integrityHash = data.integrity_hash;
+      state.elements = data.preview_elements;
+
+      showDocInfo(data);
+      renderDocument(data.preview_elements);
+      renderStructure(data.preview_elements);
+      enableControls();
+      setStatus('success', 'CHARGÉ');
+      toast(`Document analysé — ${data.total_paragraphs} paragraphes`, 'success');
+    } catch(e) {
+      toast(`Erreur API: ${e.message}`, 'error');
+      setStatus('error', 'ERREUR');
+    }
+  } else {
+    // Mode démo local : lecture directe impossible sans lib, on simule
+    simulateLocalLoad(file);
+  }
+}
+
+function simulateLocalLoad(file) {
+  // Génération d'éléments de démonstration
+  const demoElements = [
+    { id: 'para_0001', type: 'paragraph', style: 'Title', text_preview: 'Convention de Prestation de Services', is_frozen: false, is_list: false },
+    { id: 'para_0002', type: 'paragraph', style: 'Subtitle', text_preview: 'Entre les soussignés', is_frozen: false, is_list: false },
+    { id: 'para_0003', type: 'paragraph', style: 'Heading1', text_preview: 'Article 1 – Parties au contrat', is_frozen: false, is_list: false },
+    { id: 'para_0004', type: 'paragraph', style: 'Normal', text_preview: 'La société ACME SAS, société par actions simplifiée au capital de 50 000 euros, immatriculée au RCS de Paris sous le numéro 123 456 789, dont le siège social est situé au 42 rue de la Paix, 75001 Paris, représentée par son Président Monsieur Jean Dupont, ci-après dénommée « le Prestataire »,', is_frozen: false, is_list: false },
+    { id: 'para_0005', type: 'paragraph', style: 'Normal', text_preview: 'D'une part,', is_frozen: false, is_list: false },
+    { id: 'para_0006', type: 'paragraph', style: 'Normal', text_preview: 'Et la société BETA SARL, société à responsabilité limitée au capital de 10 000 euros, immatriculée au RCS de Lyon sous le numéro 987 654 321, dont le siège social est situé au 15 avenue de la République, 69001 Lyon, représentée par sa Gérante Madame Marie Martin, ci-après dénommée « le Client »,', is_frozen: false, is_list: false },
+    { id: 'para_0007', type: 'paragraph', style: 'Heading1', text_preview: 'Article 2 – Objet du contrat', is_frozen: false, is_list: false },
+    { id: 'para_0008', type: 'paragraph', style: 'Normal', text_preview: 'Le présent contrat a pour objet de définir les conditions dans lesquelles le Prestataire s'engage à fournir au Client les services suivants :', is_frozen: false, is_list: false },
+    { id: 'para_0009', type: 'paragraph', style: 'ListParagraph', text_preview: 'Développement et maintenance d'une application web sur mesure', is_frozen: false, is_list: true },
+    { id: 'para_0010', type: 'paragraph', style: 'ListParagraph', text_preview: 'Formation des équipes du Client à l'utilisation de l'application', is_frozen: false, is_list: true },
+    { id: 'para_0011', type: 'paragraph', style: 'ListParagraph', text_preview: 'Support technique pendant une durée de douze (12) mois', is_frozen: false, is_list: true },
+    { id: 'table_0001', type: 'table', style: null, text_preview: 'Tableau (3 lignes)', is_frozen: true, is_list: false },
+    { id: 'para_0012', type: 'paragraph', style: 'Heading1', text_preview: 'Article 3 – Durée et entrée en vigueur', is_frozen: false, is_list: false },
+    { id: 'para_0013', type: 'paragraph', style: 'Normal', text_preview: 'Le présent contrat prend effet à compter de sa signature par les deux parties pour une durée initiale de douze (12) mois, renouvelable par tacite reconduction pour des périodes d'un an, sauf dénonciation par l'une ou l'autre des parties avec un préavis de trois (3) mois.', is_frozen: false, is_list: false },
+    { id: 'para_0014', type: 'paragraph', style: 'Heading2', text_preview: '3.1 Résiliation anticipée', is_frozen: false, is_list: false },
+    { id: 'para_0015', type: 'paragraph', style: 'Normal', text_preview: 'Chaque partie pourra résilier le présent contrat avant son terme en cas de manquement grave de l'autre partie à ses obligations, non réparé dans un délai de trente (30) jours suivant mise en demeure par lettre recommandée avec accusé de réception.', is_frozen: false, is_list: false },
+    { id: 'para_0016', type: 'paragraph', style: 'Heading1', text_preview: 'Article 4 – Rémunération', is_frozen: false, is_list: false },
+    { id: 'para_0017', type: 'paragraph', style: 'Normal', text_preview: 'En contrepartie des services rendus, le Client s'engage à verser au Prestataire la somme forfaitaire de quinze mille euros (15 000 €) hors taxes, soit dix-huit mille euros (18 000 €) TTC, payable selon l'échéancier défini à l'Annexe 1.', is_frozen: false, is_list: false },
+    { id: 'para_0018', type: 'paragraph', style: 'IntenseQuote', text_preview: 'Tout retard de paiement supérieur à trente (30) jours entraînera de plein droit l'application d'une pénalité égale à 1,5 fois le taux d'intérêt légal en vigueur.', is_frozen: false, is_list: false },
+    { id: 'para_0019', type: 'paragraph', style: 'Heading1', text_preview: 'Article 5 – Confidentialité', is_frozen: false, is_list: false },
+    { id: 'para_0020', type: 'paragraph', style: 'Normal', text_preview: 'Les parties s'engagent à traiter comme strictement confidentielles toutes les informations échangées dans le cadre de l'exécution du présent contrat, pendant toute la durée du contrat et pour une période de cinq (5) ans à compter de son expiration.', is_frozen: false, is_list: false },
+  ];
+
+  const mockHash = 'sha256:' + Math.random().toString(36).substring(2, 18);
+  state.sessionId = 'demo_' + Math.random().toString(36).substring(2, 10);
+  state.integrityHash = mockHash;
+  state.elements = demoElements;
+
+  showDocInfo({
+    total_paragraphs: demoElements.filter(e => e.type === 'paragraph').length,
+    total_tables: demoElements.filter(e => e.type === 'table').length,
+    total_chars: demoElements.reduce((a, e) => a + e.text_preview.length, 0),
+    integrity_hash: mockHash,
+  });
+
+  renderDocument(demoElements);
+  renderStructure(demoElements);
+  enableControls();
+  setStatus('success', 'DEMO');
+  toast(`Mode démo — API non disponible. ${demoElements.length} éléments simulés.`, 'info');
+}
+
+function showDocInfo(data) {
+  document.getElementById('stat-paras').textContent = data.total_paragraphs;
+  document.getElementById('stat-tables').textContent = data.total_tables;
+  document.getElementById('stat-chars').textContent = data.total_chars.toLocaleString();
+  document.getElementById('stat-hash').textContent = data.integrity_hash.substring(0, 16) + '…';
+  document.getElementById('doc-info').classList.add('visible');
+
+  document.getElementById('hash-display').innerHTML = `
+    <div style="color: var(--muted); margin-bottom: 4px;">Hash SHA-256 source :</div>
+    <div style="word-break: break-all;">${data.integrity_hash}</div>
+  `;
+}
+
+function renderDocument(elements) {
+  document.getElementById('empty-state').style.display = 'none';
+  const content = document.getElementById('doc-content');
+  content.style.display = 'block';
+  content.innerHTML = '';
+
+  elements.forEach(elem => {
+    const div = document.createElement('div');
+    div.className = `para-block ${elem.is_frozen ? 'frozen' : ''}`;
+    div.dataset.id = elem.id;
+    div.dataset.type = elem.type;
+
+    const styleClass = elem.style ? `style-${elem.style}` : (elem.type === 'table' ? 'style-TABLE' : 'style-Normal');
+    div.innerHTML = `
+      <div class="${styleClass}">${elem.text_preview}${elem.text_preview.length >= 100 ? '…' : ''}</div>
+      <span class="style-badge">${elem.style || elem.type}</span>
+    `;
+
+    if (!elem.is_frozen) {
+      div.addEventListener('click', (e) => toggleSelection(div, elem.id, e));
+    }
+
+    content.appendChild(div);
+  });
+}
+
+function renderStructure(elements) {
+  const tree = document.getElementById('structure-tree');
+  tree.innerHTML = '';
+
+  const indentMap = {
+    'Title': 0, 'Subtitle': 0,
+    'Heading1': 0, 'Heading2': 1, 'Heading3': 2,
+  };
+
+  elements.filter(e => e.type === 'paragraph' || e.type === 'table').forEach(elem => {
+    const indent = indentMap[elem.style] ?? (elem.type === 'table' ? 1 : 2);
+    const dotClass = `dot-${elem.style || (elem.type === 'table' ? 'TABLE' : 'other')}`;
+
+    const item = document.createElement('div');
+    item.className = `tree-item tree-indent-${Math.min(indent, 2)}`;
+    item.dataset.id = elem.id;
+
+    const preview = elem.text_preview.substring(0, 40) + (elem.text_preview.length > 40 ? '…' : '');
+
+    item.innerHTML = `
+      <span class="tree-style-dot ${dotClass}"></span>
+      <span class="tree-text">${preview}</span>
+    `;
+
+    item.addEventListener('click', () => scrollToElement(elem.id));
+    tree.appendChild(item);
+  });
+}
+
+function scrollToElement(id) {
+  const el = document.querySelector(`[data-id="${id}"]`);
+  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+function toggleSelection(div, id, e) {
+  if (state.selectedParaIds.has(id)) {
+    state.selectedParaIds.delete(id);
+    div.classList.remove('selected');
+  } else {
+    state.selectedParaIds.add(id);
+    div.classList.add('selected');
+  }
+
+  if (state.selectedParaIds.size > 0) {
+    showSelectionToolbar(e.clientX, e.clientY);
+  } else {
+    hideSelectionToolbar();
+  }
+}
+
+function showSelectionToolbar(x, y) {
+  const tb = document.getElementById('selection-toolbar');
+  tb.style.left = Math.min(x, window.innerWidth - 350) + 'px';
+  tb.style.top = Math.max(y - 50, 10) + 'px';
+  tb.classList.add('visible');
+}
+
+function hideSelectionToolbar() {
+  document.getElementById('selection-toolbar').classList.remove('visible');
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    state.selectedParaIds.clear();
+    document.querySelectorAll('.para-block.selected').forEach(el => el.classList.remove('selected'));
+    hideSelectionToolbar();
+  }
+});
+
+// ─── Format global ──────────────────────────────────────────────────────────
+document.getElementById('format-btn').addEventListener('click', formatDocument);
+
+async function formatDocument() {
+  const prompt = document.getElementById('global-prompt').value ||
+    'Analyse la structure sémantique et applique des styles professionnels cohérents';
+  const context = document.getElementById('context-input').value || 'document professionnel';
+  const confidence = parseFloat(document.getElementById('confidence-slider').value);
+
+  setStatus('processing', 'IA EN COURS…');
+  document.getElementById('format-btn').classList.add('btn-loading');
+  document.getElementById('format-btn').disabled = true;
+
+  if (state.apiAvailable && state.sessionId && !state.sessionId.startsWith('demo_')) {
+    try {
+      const r = await fetch(`${state.apiBase}/format`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          session_id: state.sessionId,
+          prompt, context,
+          confidence_threshold: confidence,
+        }),
+      });
+
+      const data = await r.json();
+
+      if (data.success) {
+        state.outputId = data.output_id;
+        showIntegrityResult(data.integrity_verified);
+        setStatus('success', 'FORMATÉ');
+        document.getElementById('download-btn').disabled = false;
+        document.getElementById('download-btn').onclick = () => downloadOutput(data.output_id);
+        toast(`${data.instructions_applied} styles appliqués — intégrité ${data.integrity_verified ? '✅' : '❌'}`, 'success');
+
+        // Rafraîchir le document
+        const elemsR = await fetch(`${state.apiBase}/document/${state.sessionId}/elements`);
+        const elemsData = await elemsR.json();
+        renderDocument(elemsData.elements);
+        renderStructure(elemsData.elements);
+      } else {
+        throw new Error('Échec de la mise en page');
+      }
+    } catch(e) {
+      toast(`Erreur: ${e.message}`, 'error');
+      setStatus('error', 'ERREUR');
+    }
+  } else {
+    // Simulation locale
+    await simulateFormatting();
+  }
+
+  document.getElementById('format-btn').classList.remove('btn-loading');
+  document.getElementById('format-btn').disabled = false;
+}
+
+async function simulateFormatting() {
+  // Simule un délai IA
+  await new Promise(r => setTimeout(r, 2200));
+
+  // Applique des styles simulés sur le rendu
+  const blocks = document.querySelectorAll('.para-block');
+  let changed = 0;
+
+  blocks.forEach(block => {
+    if (!block.classList.contains('frozen')) {
+      block.classList.add('changed');
+      changed++;
+    }
+  });
+
+  showIntegrityResult(true);
+  setStatus('success', 'FORMATÉ');
+  document.getElementById('download-btn').disabled = false;
+  document.getElementById('integrity-badge').classList.add('visible');
+
+  toast(`${changed} styles appliqués — texte inchangé (mode démo)`, 'success');
+}
+
+function showIntegrityResult(passed) {
+  const el = document.getElementById('integrity-result');
+  el.style.display = 'block';
+  el.innerHTML = `
+    <div class="integrity-result ${passed ? 'pass' : 'fail'}">
+      ${passed ? '✓ Texte identique au bit près' : '✗ Violation détectée — rollback'}
+    </div>
+  `;
+
+  if (passed) {
+    document.getElementById('integrity-badge').classList.add('visible');
+  }
+}
+
+// ─── Presets ────────────────────────────────────────────────────────────────
+const PRESETS = {
+  juridique: {
+    prompt: "Formate ce document comme un contrat juridique professionnel en droit français. Identifie clairement les articles (Heading1), sous-articles (Heading2), les définitions en citations fortes (IntenseQuote), le corps de texte en Normal.",
+    context: "contrat juridique, droit des affaires français",
+  },
+  rapport: {
+    prompt: "Structure ce document comme un rapport d'activité professionnel. Identifie le titre, les sections principales, les tableaux récapitulatifs et les conclusions.",
+    context: "rapport d'activité, document d'entreprise",
+  },
+  academique: {
+    prompt: "Applique une mise en page académique stricte : titre, résumé, introduction, développement avec niveaux de titres cohérents, conclusion, bibliographie.",
+    context: "document académique, mémoire universitaire, thèse",
+  },
+};
+
+function applyPreset(key) {
+  const preset = PRESETS[key];
+  document.getElementById('global-prompt').value = preset.prompt;
+  document.getElementById('context-input').value = preset.context;
+  document.getElementById('global-prompt').focus();
+}
+
+// ─── Sélection ──────────────────────────────────────────────────────────────
+function applySelectionStyle(style) {
+  const ids = Array.from(state.selectedParaIds);
+  if (ids.length === 0) return;
+
+  // Mise à jour visuelle locale
+  ids.forEach(id => {
+    const block = document.querySelector(`[data-id="${id}"]`);
+    if (block) {
+      const inner = block.querySelector('[class^="style-"]');
+      if (inner) {
+        inner.className = `style-${style}`;
+        block.classList.add('changed');
+      }
+    }
+  });
+
+  hideSelectionToolbar();
+  state.selectedParaIds.clear();
+  document.querySelectorAll('.para-block.selected').forEach(el => el.classList.remove('selected'));
+
+  toast(`Style "${style}" appliqué sur ${ids.length} paragraphe(s)`, 'success');
+}
+
+function openSelectionPrompt() {
+  const instruction = prompt(`Instruction pour la sélection (${state.selectedParaIds.size} paragraphes) :\n\nExemple: "Mets en gras les montants financiers" ou "Transforme en citation"`);
+  if (instruction) {
+    toast(`Instruction envoyée à l'IA : "${instruction.substring(0, 50)}…"`, 'info');
+    applySelectionStyle('IntenseQuote'); // Simulation
+  }
+}
+
+// ─── Download ───────────────────────────────────────────────────────────────
+async function downloadOutput(outputId) {
+  if (state.apiAvailable) {
+    window.open(`${state.apiBase}/download/${outputId}`, '_blank');
+  } else {
+    toast('Téléchargement disponible uniquement avec l\'API backend active', 'info');
+  }
+}
+
+// ─── UI Helpers ─────────────────────────────────────────────────────────────
+function setStatus(type, text) {
+  const pill = document.getElementById('status-pill');
+  pill.className = `status-pill status-${type}`;
+  pill.textContent = text;
+}
+
+function enableControls() {
+  document.getElementById('format-btn').disabled = false;
+  document.getElementById('preset-juridique').disabled = false;
+  document.getElementById('preset-rapport').disabled = false;
+  document.getElementById('preset-academique').disabled = false;
+}
+
+function toast(message, type = 'info') {
+  const container = document.getElementById('toast-container');
+  const t = document.createElement('div');
+  t.className = `toast toast-${type}`;
+  t.innerHTML = `
+    <span style="font-size: 14px">${type === 'success' ? '✓' : type === 'error' ? '✗' : 'ℹ'}</span>
+    <span>${message}</span>
+  `;
+  container.appendChild(t);
+  setTimeout(() => { t.style.opacity = '0'; t.style.transition = 'opacity 0.3s'; setTimeout(() => t.remove(), 300); }, 4000);
+}
+
+// ─── Confidence slider ──────────────────────────────────────────────────────
+document.getElementById('confidence-slider').addEventListener('input', e => {
+  document.getElementById('confidence-val').textContent = Math.round(e.target.value * 100) + '%';
+});
+
+// ─── Init ───────────────────────────────────────────────────────────────────
+checkAPI().then(() => {
+  if (!state.apiAvailable) {
+    toast('API backend non détectée — mode démo activé', 'info');
+  }
+});
+</script>
+</body>
+</html>

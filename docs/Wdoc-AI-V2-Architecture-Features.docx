@@ -1,0 +1,551 @@
+**WDOC.AI**
+
+Moteur de Mise en Page Intelligente
+
+Architecture technique, Features & Philosophie produit
+
+Document de référence --- Février 2026 --- V2
+
+***PHILOSOPHIE : Wdoc.ai détecte, propose et s'adapte. L'utilisateur
+décide. Toujours.***
+
+*Documents analysés pour ce rapport :*
+
+ACPR - Griefs Imprécis V2 • Fascicule Nantissement Compte-Titres
+
+**PHILOSOPHIE PRODUIT**
+
+Wdoc.ai n'est pas un correcteur automatique. C'est un assistant de mise
+en page qui respecte l'intention de l'utilisateur.
+
+**Le principe fondamental : détecter, proposer, s'adapter**
+
+Le flux de travail de Wdoc.ai repose sur trois temps distincts qui ne
+doivent jamais être court-circuités :
+
+  --------------- ----------------------- ---------------------------------
+  **Phase**       **Ce qui se passe**     **Rôle de l'utilisateur**
+
+  **1.            Le parser analyse le    Aucun --- c'est un diagnostic
+  Détection**     document et identifie   neutre, sans jugement.
+                  les caractéristiques de 
+                  mise en page : polices  
+                  utilisées, espacements, 
+                  styles, structure des   
+                  titres, etc.            
+
+  **2.            Claude reçoit le        L'utilisateur exprime son
+  Proposition**   diagnostic et           intention : « je veux que ça
+                  l'intention de          ressemble à un mémoire
+                  l'utilisateur. Il       universitaire », « je veux juste
+                  propose un plan de mise harmoniser les titres », «
+                  en page adapté,         applique le template Cabinet X ».
+                  présenté feature par    
+                  feature.                
+
+  **3.            Chaque feature proposée Décideur final. Rien ne
+  Validation**    est présentée avec un   s'applique sans son accord
+                  avant/après.            explicite. Il peut accepter «
+                  L'utilisateur accepte,  harmoniser les polices » mais
+                  modifie ou refuse       refuser « supprimer les
+                  chaque changement       paragraphes vides ».
+                  individuellement.       
+  --------------- ----------------------- ---------------------------------
+
+**Ce que Wdoc.ai ne fait jamais**
+
+**Wdoc.ai ne décide pas à la place de l'utilisateur.** Si l'utilisateur
+a 6 tailles de police différentes et que c'est voulu, Wdoc.ai ne les
+harmonise pas. Si l'utilisateur utilise des paragraphes vides pour
+espacer et que ça lui convient, Wdoc.ai ne les supprime pas. Si
+l'utilisateur veut du Comic Sans en 18pt avec des bordures arc-en-ciel,
+Wdoc.ai l'aide à le faire proprement.
+
+**Wdoc.ai ne touche jamais au texte.** C'est la sanctuarisation. Le
+moteur d'intégrité vérifie par hash que pas un seul caractère du contenu
+n'a été modifié. Cette garantie est technique, pas une promesse
+marketing --- c'est un test automatisé qui tourne dans le CI.
+
+**Wdoc.ai ne normalise pas. Il personnalise.** Il n'y a pas de « bonne »
+mise en page universelle. Il y a la mise en page que l'utilisateur veut,
+et Wdoc.ai l'aide à y arriver en éliminant le travail technique
+répétitif.
+
+**PARTIE 1 --- ARCHITECTURE EXISTANTE**
+
+Cette section détaille chaque composant déjà construit, son rôle, et
+comment il s'intègre dans la philosophie d'adaptabilité.
+
+**1.1 --- Backend Python / FastAPI**
+
+**Le Parser DOCX (parser.py)**
+
+Le cœur du moteur. Il transforme un fichier .docx en une représentation
+structurée JSON (AST documentaire). Chaque paragraphe, chaque run,
+chaque tableau reçoit un ID unique et ses propriétés de formatage sont
+extraites.
+
+**Rôle dans la philosophie :** Le parser est neutre. Il décrit ce qui
+est, sans juger. Il ne dit pas « cette police est mauvaise », il dit «
+ce paragraphe utilise Calibri 12pt, celui-là utilise Times 11pt ». C'est
+un diagnostic, pas un verdict.
+
+**Ce qui est fait :** Extraction des paragraphes (style, alignement,
+indentation, espacement), des runs (police, taille, gras, italique,
+couleur), des structures spéciales (listes, tableaux, images),
+génération des IDs.
+
+**Ce qui reste :** Descente au niveau lxml pour les propriétés XML
+avancées, gestion des footnotes, champs (TOC, PAGEREF), content
+controls.
+
+**Le moteur d'intégrité (integrity.py)**
+
+Le gardien. Il hashe le texte brut avant et après traitement. Si un seul
+caractère diffère, le traitement est rejeté.
+
+**Rôle dans la philosophie :** C'est la preuve technique de la
+sanctuarisation. L'utilisateur peut avoir confiance : quoi qu'il demande
+comme mise en page, son texte reste intact. C'est l'argument commercial
+numéro 1 pour les juristes.
+
+**L'API FastAPI (main.py, routes/)**
+
+Orchestre le flux complet : upload, parsing, communication avec Claude,
+application du formatage, vérification d'intégrité, export. FastAPI pour
+la rapidité, la validation Pydantic, et l'asynchrone.
+
+**Endpoints :** POST /upload, POST /analyze (génère l'AST + diagnostic
+des features disponibles), POST /format (envoie l'intention
+utilisateur + les features acceptées à Claude), GET /preview/{id}
+(avant/après), GET /download/{id}.
+
+**Le module Claude (claude_client.py)**
+
+Gère la communication avec l'API Anthropic. Envoie à Claude uniquement
+les IDs et les débuts de phrases (jamais le texte complet). Claude
+retourne un JSON d'instructions de formatage validé par un schéma
+Pydantic.
+
+**Rôle dans la philosophie :** Claude est le « metteur en page ». Il
+reçoit deux choses : le diagnostic du document (quelles features sont
+disponibles) et l'intention de l'utilisateur (ce qu'il veut obtenir). Il
+propose un plan, l'utilisateur valide, puis les instructions validées
+sont appliquées.
+
+**Les tests (14/14)**
+
+Couvrent le parsing, l'intégrité, la validation des schémas Claude, les
+endpoints API. Le test d'intégrité tourne en job CI isolé.
+
+**1.2 --- Frontend React**
+
+  ------------------ ------------------------------------------------------
+  **Composant**      **Rôle**
+
+  Header             Navigation, logo, upload du document
+
+  LeftPanel          Arborescence du document (sommaire interactif depuis
+                     l'AST), navigation par section
+
+  DocumentViewer     Aperçu avec rendu fidèle des styles, sélection de
+                     zones
+
+  RightPanel         Panneau des features : diagnostic affiché, switches
+                     on/off par feature, paramètres personnalisables,
+                     intention libre en langage naturel
+
+  SelectionToolbar   Barre flottante contextuelle --- actions rapides sur
+                     la sélection
+  ------------------ ------------------------------------------------------
+
+Le store Zustand (useWdocStore.js) gère l'état global : document en
+cours, AST, features détectées et leur statut (proposé/accepté/refusé),
+instructions de formatage, historique undo/redo, préférences
+utilisateur.
+
+**1.3 --- DevOps**
+
+Docker Compose lance tout l'environnement en un seul fichier. GitHub
+Actions CI : 4 jobs (tests Python, lint frontend, test d'intégrité
+isolé, build Docker). Sécurité : .env.local exclus, .env.example fourni.
+
+**PARTIE 2 --- CATALOGUE DES FEATURES**
+
+Chaque feature est une fonctionnalité que l'utilisateur peut activer ou
+non. Wdoc.ai les détecte automatiquement quand elles sont pertinentes
+pour le document uploadé, les propose avec une explication claire, et
+l'utilisateur décide.
+
+**Nomenclature :** chaque feature a un ID (FT-XX), un nom, une
+description de ce qu'elle détecte, ce qu'elle propose, et les paramètres
+que l'utilisateur peut ajuster.
+
+**2.1 --- Features d'harmonisation**
+
+Ces features détectent des incohérences et proposent d'unifier, sans
+imposer vers quelle cible.
+
+**FT-01 Harmonisation des polices**
+
+**Détection :** Le document utilise plusieurs polices (ex : Calibri et
+Times New Roman dans l'ACPR, 2 polices détectées).
+
+**Proposition :** « Votre document utilise 2 polices différentes.
+Souhaitez-vous les harmoniser ? »
+
+**Paramètres utilisateur :** Police cible (défaut : la plus fréquente),
+exceptions (garder une police spécifique pour les citations, le code,
+les en-têtes).
+
+**FT-02 Harmonisation des tailles**
+
+**Détection :** Le Fascicule utilise 6 tailles (11, 12, 14, 16, 18,
+24pt). Le parser identifie la distribution.
+
+**Proposition :** « Votre document utilise 6 tailles de police. Voici
+comment elles sont réparties. Souhaitez-vous les rationaliser ? »
+
+**Paramètres utilisateur :** Échelle de tailles souhaitée (l'utilisateur
+peut définir : corps=11pt, sous-titre=14pt, titre=18pt, ou laisser
+Claude proposer une échelle cohérente).
+
+**FT-03 Harmonisation des espacements**
+
+**Détection :** Le Fascicule a 6 combinaisons d'espacement différentes.
+Le parser identifie chaque combinaison et son contexte.
+
+**Proposition :** « Votre document a 6 réglages d'espacement différents.
+Voici la carte. Souhaitez-vous les harmoniser par type de contenu ? »
+
+**Paramètres utilisateur :** Espacement souhaité par rôle (corps, titre,
+citation, légende), ou « laissez Claude proposer ».
+
+**FT-04 Harmonisation de l'interligne**
+
+**Détection :** Mélange d'interligne simple, 1.15, 1.5 ou double ---
+fréquent après copier-coller entre documents.
+
+**Paramètres utilisateur :** Interligne cible (simple, 1.15, 1.5,
+double), avec exceptions possibles par type de contenu.
+
+**FT-05 Harmonisation des indentations**
+
+**Détection :** L'ACPR a 7 valeurs d'indentation différentes, dont
+certaines à 0.4mm d'écart (invisible mais incohérent).
+
+**Proposition :** « 7 niveaux d'indentation détectés, dont certains
+quasi-identiques. Souhaitez-vous les regrouper en niveaux logiques ? »
+
+**Paramètres utilisateur :** Nombre de niveaux souhaités, taille du
+retrait par niveau.
+
+**2.2 --- Features structurelles**
+
+Ces features améliorent la structure logique du document pour permettre
+la navigation, la génération de sommaire, et l'accessibilité.
+
+**FT-06 Stylisation des titres**
+
+**Détection :** Le Fascicule a 137/190 paragraphes sans style. Certains
+sont visuellement des titres (gros, gras, centrés) mais Word ne les
+reconnaît pas comme tels.
+
+**Proposition :** « J'ai identifié 8 paragraphes qui ressemblent à des
+titres de niveau 1 et 21 qui ressemblent à du niveau 2. Voici ma
+proposition de hiérarchie. Validez ou ajustez. »
+
+**Paramètres utilisateur :** Validation individuelle de chaque titre
+proposé (drag & drop pour changer le niveau), possibilité d'exclure des
+paragraphes de la hiérarchie.
+
+**Valeur ajoutée :** Une fois les titres stylisés, Word peut générer un
+sommaire automatique, le volet de navigation fonctionne, et l'export PDF
+a des signets.
+
+**FT-07 Conversion du formatage direct en styles**
+
+**Détection :** 93% du Fascicule et 74% de l'ACPR utilisent du formatage
+« en dur » au lieu de styles Word.
+
+**Proposition :** « Votre document utilise principalement du formatage
+direct. Souhaitez-vous le convertir en styles Word ? Cela vous permettra
+de changer la charte graphique en un clic. »
+
+**Paramètres utilisateur :** Choix des styles cibles, personnalisation
+de la définition de chaque style (police, taille, espacement du style
+Normal, du style Heading 1, etc.).
+
+**FT-08 Stylisation des citations**
+
+**Détection :** 30 paragraphes dans l'ACPR contiennent des guillemets
+français ou commencent par « Considérant que » sans style dédié.
+
+**Proposition :** « 30 blocs de citation détectés. Souhaitez-vous leur
+appliquer un style Citation avec indentation et mise en forme distincte
+? »
+
+**Paramètres utilisateur :** Style de citation souhaité (indenté,
+italique, taille réduite, filet gauche, ou combinaison), validation
+individuelle de chaque bloc détecté.
+
+**FT-09 Nettoyage des paragraphes vides**
+
+**Détection :** 12 dans l'ACPR, 14 dans le Fascicule. Utilisés comme
+espacement entre sections.
+
+**Proposition :** « 14 paragraphes vides détectés, utilisés pour espacer
+les sections. Souhaitez-vous les remplacer par un espacement propre (via
+les propriétés de paragraphe) ? »
+
+**Paramètres utilisateur :** Accepter/refuser globalement ou
+individuellement. L'utilisateur qui préfère ses paragraphes vides les
+garde.
+
+**FT-10 Remplacement des tabulations par des indentations**
+
+**Détection :** 63 tabulations manuelles dans l'ACPR.
+
+**Proposition :** « 63 tabulations détectées en début de paragraphe.
+Souhaitez-vous les convertir en indentations de paragraphe (plus
+stables) ? »
+
+**Paramètres utilisateur :** Oui/non. Les tabulations qui servent à
+aligner des colonnes (milieu de paragraphe) sont préservées
+automatiquement.
+
+**2.3 --- Features typographiques**
+
+Ces features améliorent la qualité éditoriale et le rendu professionnel
+du document.
+
+**FT-11 Espaces insécables françaises**
+
+**Détection :** Ponctuation double ( : ; ! ? ) précédée d'une espace
+normale au lieu d'une espace insécable. Guillemets français sans espace
+insécable intérieure.
+
+**Proposition :** « X ponctuations détectées sans espace insécable.
+Souhaitez-vous appliquer les règles typographiques françaises ? »
+
+**Note :** Cette feature modifie des caractères d'espacement, pas le
+texte lui-même. Le moteur d'intégrité est configuré pour accepter le
+remplacement espace → espace insécable comme une opération typographique
+légitime.
+
+**FT-12 Contrôle veuves et orphelins**
+
+**Détection :** Paragraphes sans propriété widowControl, titres sans
+keepNext (risque de titre isolé en bas de page).
+
+**Proposition :** « Souhaitez-vous activer le contrôle des
+veuves/orphelins et garantir que les titres ne soient jamais isolés en
+bas de page ? »
+
+**FT-13 Fusion des runs fragmentés**
+
+**Détection :** 18 paragraphes avec plus de 5 runs dans l'ACPR (un a 13
+runs). Signe de copier-collers successifs.
+
+**Proposition :** « Des fragments de formatage parasite détectés
+(probablement issus de copier-collers). Souhaitez-vous nettoyer le
+formatage interne des paragraphes ? »
+
+**Ce que ça fait concrètement :** Fusionne les runs adjacents qui ont le
+même formatage, élimine les micro-différences involontaires (un espace
+dans une police différente du reste du paragraphe). Le texte ne change
+pas, le rendu visuel non plus, mais le fichier est plus propre et plus
+léger.
+
+**FT-14 Conversion des sauts de page**
+
+**Détection :** 9 sauts de page manuels dans le Fascicule, placés avant
+des titres.
+
+**Proposition :** « 9 sauts de page manuels détectés avant des titres.
+Souhaitez-vous les remplacer par la propriété 'saut de page avant' sur
+le titre (plus robuste si le contenu change de longueur) ? »
+
+**2.4 --- Features de préservation**
+
+Ces features protègent les éléments fragiles du document pendant le
+traitement. Elles sont activées par défaut et l'utilisateur peut les
+désactiver s'il le souhaite.
+
+**FT-15 Gel des champs Word (TOC, PAGEREF, REF)**
+
+**Détection :** 1 champ TOC et 15 PAGEREF dans l'ACPR.
+
+**Comportement par défaut :** Les champs sont identifiés et protégés.
+Ils ne sont jamais envoyés à Claude, jamais modifiés. Après traitement,
+le flag updateFields est ajouté pour que Word les recalcule à
+l'ouverture.
+
+**FT-16 Préservation des signets**
+
+**Détection :** 15 signets dans l'ACPR.
+
+**Comportement :** Chaque signet est mappé à son paragraphe. Le
+paragraphe porteur n'est jamais scindé ni déplacé. Vérification
+post-traitement que chaque bookmarkStart a son bookmarkEnd.
+
+**FT-17 Préservation des notes de bas de page**
+
+**Détection :** 1 note dans l'ACPR (mais les documents juridiques réels
+en ont souvent 50-200).
+
+**Comportement :** Les footnoteReference sont identifiées, les notes
+sont parsées depuis footnotes.xml, le contenu intérieur est protégé.
+L'utilisateur peut optionnellement demander à reformater aussi
+l'intérieur des notes.
+
+**FT-18 Préservation des content controls**
+
+**Détection :** 1 content control dans chaque document.
+
+**Comportement :** Les SDT (Structured Document Tags) sont traités comme
+des blocs atomiques : jamais décomposés, jamais reformatés, passés tels
+quels.
+
+**2.5 --- Features avancées (futures)**
+
+Features planifiées pour les versions ultérieures, basées sur les
+besoins fréquents des documents professionnels.
+
+**FT-19 Détection et restructuration des tableaux-layout**
+
+Détecte les tableaux à bordures nulles utilisés pour la mise en page
+(fréquent en RH et administratif). Propose de les remplacer par des
+taquets de tabulation ou des colonnes Word.
+
+**FT-20 Cohérence des en-têtes/pieds de page**
+
+Vérifie que les en-têtes et pieds de page sont cohérents entre sections.
+Détecte les liens « première page différente » et « pages paires
+différentes » mal configurés.
+
+**FT-21 Réparation de la numérotation des listes**
+
+Détecte les listes qui redémarrent involontairement après un
+copier-coller, les niveaux d'imbrication incohérents, et les numId=0
+(numérotation morte).
+
+**FT-22 Nettoyage des styles orphelins**
+
+Détecte les styles importés par copier-coller depuis d'autres documents,
+inutilisés ou utilisés par 1-2 paragraphes. Propose de les réassigner
+vers les styles standards du document.
+
+**FT-23 Images : ancrage et légendes**
+
+Détecte les images flottantes, vérifie leur ancrage, propose la
+conversion en inline si pertinent. Vérifie que les légendes sont liées
+via un style Caption.
+
+**FT-24 Harmonisation des marges entre sections**
+
+Détecte les écarts de marges non justifiés entre sections et propose
+l'harmonisation. Préserve les changements d'orientation légitimes
+(paysage pour un tableau large).
+
+**FT-25 Templates personnalisés**
+
+**La feature ultime :** L'utilisateur définit ou importe un template
+(mémoire universitaire, note de cabinet, rapport d'audit, courrier
+officiel) et Wdoc.ai applique toutes les features nécessaires pour y
+conformer le document. Le template est un ensemble de préférences par
+feature, pas un moule rigide.
+
+**PARTIE 3 --- ROADMAP DES FEATURES**
+
+Chaque feature est classée par priorité d'implémentation. Les features
+P0 sont le MVP, celles qui doivent fonctionner pour la première démo.
+
+  ----------- -------------------------- --------------- ------------ ------------
+  **ID**      **Feature**                **Type**        **Défaut**   **Cible**
+
+  **FT-01**   Harmonisation polices      Harmonisation   **Off**      **MVP**
+
+  **FT-02**   Harmonisation tailles      Harmonisation   **Off**      **MVP**
+
+  **FT-03**   Harmonisation espacements  Harmonisation   **Off**      **MVP**
+
+  **FT-06**   Stylisation des titres     Structurelle    **Off**      **MVP**
+
+  **FT-07**   Formatage direct → styles  Structurelle    **Off**      **MVP**
+
+  **FT-15**   Gel des champs Word        Préservation    **On**       **MVP**
+
+  **FT-16**   Préservation signets       Préservation    **On**       **MVP**
+
+  **FT-04**   Harmonisation interligne   Harmonisation   **Off**      **V1.1**
+
+  **FT-05**   Harmonisation indentations Harmonisation   **Off**      **V1.1**
+
+  **FT-08**   Stylisation citations      Structurelle    **Off**      **V1.1**
+
+  **FT-09**   Nettoyage ¶ vides          Structurelle    **Off**      **V1.1**
+
+  **FT-10**   Tabulations → indentations Structurelle    **Off**      **V1.1**
+
+  **FT-17**   Préservation footnotes     Préservation    **On**       **V1.1**
+
+  **FT-18**   Préservation SDT           Préservation    **On**       **V1.1**
+
+  **FT-11**   Espaces insécables FR      Typographique   **Off**      **V1.2**
+
+  **FT-12**   Veuves/orphelins           Typographique   **Off**      **V1.2**
+
+  **FT-13**   Fusion runs fragmentés     Typographique   **Off**      **V1.2**
+
+  **FT-14**   Conversion sauts de page   Typographique   **Off**      **V1.2**
+
+  **FT-19**   Tableaux-layout            Avancée         **Off**      **V2.0**
+
+  **FT-20**   Cohérence en-têtes         Avancée         **Off**      **V2.0**
+
+  **FT-21**   Numérotation listes        Avancée         **Off**      **V2.0**
+
+  **FT-22**   Styles orphelins           Avancée         **Off**      **V2.0**
+
+  **FT-23**   Images ancrage             Avancée         **Off**      **V2.0**
+
+  **FT-24**   Marges sections            Avancée         **Off**      **V2.0**
+
+  **FT-25**   Templates personnalisés    Avancée         **Off**      **V2.0**
+  ----------- -------------------------- --------------- ------------ ------------
+
+**Colonne « Défaut » :** Off signifie que la feature est proposée mais
+désactivée par défaut --- l'utilisateur doit l'activer explicitement. On
+signifie que la feature est active par défaut car elle protège le
+document (préservation). L'utilisateur peut toujours la désactiver.
+
+**PARTIE 4 --- PROCHAINES ÉTAPES**
+
+**Immédiat**
+
+Enrichir le parser pour détecter les 7 features MVP (FT-01 à FT-07,
+FT-15, FT-16). Chaque feature détectée est ajoutée à l'AST comme un nœud
+d'annotation avec ses métadonnées (ce qui a été trouvé, les paramètres
+proposés, les options disponibles). Le RightPanel du frontend affiche
+ces annotations comme des switches activables.
+
+**Court terme**
+
+Faire passer les deux documents ACPR et Fascicule dans le pipeline
+complet. Pour chaque feature activée, générer un aperçu avant/après dans
+le DocumentViewer. L'utilisateur peut activer/désactiver chaque feature
+en temps réel et voir l'impact.
+
+**Moyen terme**
+
+Construire le système d'intention libre : l'utilisateur tape en langage
+naturel ce qu'il veut (« je veux que ça ressemble à un mémoire de Master
+») et Claude active automatiquement le bon ensemble de features avec les
+bons paramètres. L'utilisateur valide avant application.
+
+**Long terme**
+
+Extension Word comme antenne : un client léger qui envoie le document à
+l'API et affiche les features disponibles dans un task pane. Le moteur
+reste côté serveur.

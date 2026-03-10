@@ -1,0 +1,75 @@
+version: "3.9"
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Wdoc.ai — Environnement de développement collaboratif
+# Usage : docker compose up --build
+# Tous les membres de l'équipe obtiennent un environnement identique.
+# ─────────────────────────────────────────────────────────────────────────────
+
+services:
+
+  # ── Backend Python (FastAPI) ──────────────────────────────────────────────
+  api:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.api
+    container_name: wdoc-api
+    ports:
+      - "8000:8000"
+    volumes:
+      # Hot-reload : les modifications locales sont reflétées immédiatement
+      - ./core:/app/core
+      - ./api:/app/api
+      - ./tests:/app/tests
+      # Volume dédié pour les fichiers temporaires (RGPD : isolé)
+      - wdoc_tmp:/tmp/wdoc_uploads
+      - wdoc_tmp:/tmp/wdoc_outputs
+    environment:
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - PYTHONPATH=/app/core:/app/api
+      - ENV=development
+    env_file:
+      - .env.local
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+  # ── Frontend React (Vite) ─────────────────────────────────────────────────
+  frontend:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.frontend
+    container_name: wdoc-frontend
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules  # Ne pas monter node_modules local
+    environment:
+      - VITE_API_BASE=http://localhost:8000
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # ── Tests runner ──────────────────────────────────────────────────────────
+  tests:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.api
+    container_name: wdoc-tests
+    command: ["python", "-m", "pytest", "tests/", "-v", "--tb=short"]
+    volumes:
+      - ./core:/app/core
+      - ./tests:/app/tests
+    environment:
+      - PYTHONPATH=/app/core
+    profiles:
+      - test  # Lancé uniquement avec : docker compose --profile test up tests
+
+volumes:
+  wdoc_tmp:
+    driver: local
